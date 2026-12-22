@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEMAY — ARCHIVE [001]</title>
+  <style>
+    :root {
+      --bg: #030303;
+      --surface: #0a0a0a;
+      --border: #1f1f1f;
+      --text: #e0e0e0;
+      --muted: #5a5a5a;
+      --accent: #b3001b; /* Vamp / Opium crimson */
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      cursor: crosshair;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Courier New', Courier, monospace;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* Эффект зерна и CRT-линий */
+    .noise-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      pointer-events: none;
+      opacity: 0.06;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    }
+
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      z-index: 901;
+      pointer-events: none;
+      background: linear-gradient(
+        to bottom,
+        rgba(255,255,255,0),
+        rgba(255,255,255,0) 50%,
+        rgba(0,0,0,0.25) 50%,
+        rgba(0,0,0,0.25)
+      );
+      background-size: 100% 4px;
+    }
+
+    /* Матрица из букв S */
+    #matrix-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.35;
+    }
+
+    /* Стартовый экран WELCOME PRIME */
+    #welcome-screen {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      cursor: pointer;
+      transition: opacity 0.8s ease;
+    }
+
+    .welcome-text {
+      font-size: clamp(2rem, 6vw, 4.5rem);
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: #fff;
+      font-weight: bold;
+      text-shadow: 0 0 25px rgba(179, 0, 27, 0.7), 0 0 10px rgba(255, 255, 255, 0.4);
+      animation: pulseText 2.5s infinite;
+    }
+
+    .welcome-sub {
+      font-size: 0.75rem;
+      letter-spacing: 0.4em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    @keyframes pulseText {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
+    }
+
+    /* Основной контент */
+    #main-content {
+      opacity: 0;
+      transition: opacity 1s ease;
+      position: relative;
+      z-index: 2;
+    }
+
+    #main-content.visible {
+      opacity: 1;
+    }
+
+    /* Верхняя системная панель */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 24px;
+      background: rgba(3, 3, 3, 0.85);
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.72rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      background: var(--accent);
+      border-radius: 50%;
+      margin-right: 8px;
+      box-shadow: 0 0 8px var(--accent);
+      animation: pulseText 1.5s infinite;
+    }
+
+    .top-bar .right-info {
+      color: var(--muted);
+    }
+
+    /* Карточка модели (Dossier) */
+    .bio-section {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 60px 24px 40px;
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 40px;
+      align-items: end;
+    }
+
+    @media (max-width: 768px) {
+      .bio-section {
+        grid-template-columns: 1fr;
+        gap: 24px;
+      }
+    }
+
+    .bio-label {
+      font-size: 0.7rem;
+      color: var(--accent);
+      letter-spacing: 0.3em;
+      margin-bottom: 16px;
+      text-transform: uppercase;
+    }
+
+    .bio-name {
+      font-size: clamp(2rem, 5vw, 3.8rem);
+      font-weight: bold;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #fff;
+      line-height: 1.05;
+      margin-bottom: 12px;
+    }
+
+    .bio-quote {
+      font-style: italic;
+      color: var(--muted);
+      font-size: 1rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    /* Таблица параметров модели */
+    .spec-grid {
+      border: 1px solid var(--border);
+      background: rgba(10, 10, 10, 0.75);
+    }
+
+    .spec-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.8rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .spec-row:last-child {
+      border-bottom: none;
+    }
+
+    .spec-key {
+      color: var(--muted);
+    }
+
+    .spec-val {
+      color: #fff;
+      font-weight: bold;
+    }
+
+    /* Бегущая строка (Marquee) */
+    .marquee-wrap {
+      overflow: hidden;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: #050505;
+      padding: 10px 0;
+      white-space: nowrap;
+    }
+
+    .marquee-track {
+      display: inline-block;
+      animation: marquee 22s linear infinite;
+      font-size: 0.75rem;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: #999;
+    }
+
+    .marquee-track span {
+      margin: 0 24px;
+    }
+
+    .marquee-track .red {
+      color: var(--accent);
+    }
+
+    @keyframes marquee {
+      from { transform: translateX(0); }
+      to { transform: translateX(-50%); }
+    }
+
+    /* Широкий видеобаннер */
+    .video-banner {
+      position: relative;
+      width: 100%;
+      height: 70vh;
+      min-height: 400px;
+      max-height: 850px;
+      overflow: hidden;
+      background: #000;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .video-banner video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      filter: contrast(1.1) brightness(0.85) grayscale(25%);
+    }
+
+    .video-tag {
+      position: absolute;
+      bottom: 18px;
+      left: 24px;
+      font-size: 0.7rem;
+      letter-spacing: 0.2em;
+      background: rgba(0, 0, 0, 0.7);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      color: #fff;
+      text-transform: uppercase;
+    }
+
+    /* Архив */
+    .archive-section {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 80px 24px;
+    }
+
+    .archive-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 1.3rem;
+      text-transform: uppercase;
+      letter-spacing: 0.25em;
+      margin-bottom: 40px;
+      color: #fff;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 15px;
+    }
+
+    .archive-header span {
+      font-size: 0.75rem;
+      color: var(--muted);
+      letter-spacing: 0.15em;
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 20px;
+    }
+
+    .photo-card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      transition: border-color 0.3s ease, transform 0.3s ease;
+    }
+
+    .photo-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .photo-card img {
+      width: 100%;
+      height: 380px;
+      object-fit: cover;
+      display: block;
+      filter: grayscale(40%) contrast(1.08);
+      transition: filter 0.4s ease, transform 0.5s ease;
+    }
+
+    .photo-card:hover img {
+      filter: grayscale(0%) contrast(1.12);
+      transform: scale(1.03);
+    }
+
+    .photo-meta {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 12px;
+      font-size: 0.68rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      border-top: 1px solid var(--border);
+      background: #070707;
+      color: var(--muted);
+    }
+
+    .photo-card:hover .photo-meta {
+      color: #fff;
+    }
+
+    /* Лайтбокс для просмотра фото */
+    #lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(0, 0, 0, 0.94);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    #lightbox.active {
+      display: flex;
+    }
+
+    #lightbox img {
+      max-width: 90vw;
+      max-height: 80vh;
+      border: 1px solid var(--border);
+      object-fit: contain;
+    }
+
+    #lightbox-caption {
+      font-size: 0.75rem;
+      letter-spacing: 0.25em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    /* Футер */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 60px 20px;
+      text-align: center;
+      margin-top: 40px;
+      background: #050505;
+    }
+
+    .socials {
+      display: flex;
+      justify-content: center;
+      gap: 40px;
+      margin-bottom: 24px;
+    }
+
+    .socials a {
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.95rem;
+      letter-spacing: 0.2em;
+      padding: 8px 16px;
+      border: 1px solid var(--border);
+      transition: all 0.3s ease;
+    }
+
+    .socials a:hover {
+      border-color: var(--accent);
+      color: #fff;
+      background: rgba(179, 0, 27, 0.1);
+    }
+
+    .copyright {
+      font-size: 0.7rem;
+      color: var(--muted);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Визуальные оверлеи -->
+  <div class="noise-overlay"></div>
+  <div class="scanlines"></div>
+
+  <!-- Матрица букв S -->
+  <canvas id="matrix-canvas"></canvas>
+
+  <!-- Стартовый экран -->
+  <div id="welcome-screen">
+    <div class="welcome-text">WELCOME PRIME</div>
+    <div class="welcome-sub">[ CLICK TO ENTER ARCHIVE ]</div>
+  </div>
+
+  <!-- Основной контент -->
+  <div id="main-content">
+
+    <!-- Системный бар -->
+    <header class="top-bar">
+      <div><span class="status-dot"></span>SEMAY // ARCHIVE [001]</div>
+      <div class="right-info" id="live-clock">00:00:00 UTC</div>
+    </header>
+
+    <!-- Карточка модели -->
+    <section class="bio-section">
+      <div>
+        <div class="bio-label">[ SUBJECT DOSSIER // 001 ]</div>
+        <h1 class="bio-name">SEMAY</h1>
+        <p class="bio-quote">"ENTER THE ARCHIVE. LEAVE NOTHING BEHIND."</p>
+      </div>
+      <div class="spec-grid">
+        <div class="spec-row">
+          <span class="spec-key">STATUS</span>
+          <span class="spec-val">ACTIVE</span>
+        </div>
+        <div class="spec-row">
+          <span class="spec-key">HEIGHT</span>
+          <span class="spec-val">185 CM</span>
+        </div>
+        <div class="spec-row">
+          <span class="spec-key">LOCATION</span>
+          <span class="spec-val">CLASSIFIED</span>
+        </div>
+        <div class="spec-row">
+          <span class="spec-key">EDITION</span>
+          <span class="spec-val">2026 // 001</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Бегущая строка -->
+    <div class="marquee-wrap">
+      <div class="marquee-track">
+        <span>ARCHIVE [001]</span><span class="red">//</span>
+        <span>WELCOME PRIME</span><span class="red">//</span>
+        <span>NOCTURNAL SIGNAL</span><span class="red">//</span>
+        <span>SEMAY SYSTEM ONLINE</span><span class="red">//</span>
+        <span>ARCHIVE [001]</span><span class="red">//</span>
+        <span>WELCOME PRIME</span><span class="red">//</span>
+        <span>NOCTURNAL SIGNAL</span><span class="red">//</span>
+        <span>SEMAY SYSTEM ONLINE</span><span class="red">//</span>
+      </div>
+    </div>
+
+    <!-- Видеобаннер (подставьте свою ссылку в src) -->
+    <section class="video-banner">
+      <video autoplay muted loop playsinline poster="https://via.placeholder.com/1600x900/080808/5a5a5a?text=SEMAY+VIDEO+BANNER">
+        <!-- <source src="your-video.mp4" type="video/mp4"> -->
+      </video>
+      <div class="video-tag">REC ● // FEED_01</div>
+    </section>
+
+    <!-- Архив фото -->
+    <section class="archive-section">
+      <div class="archive-header">
+        <div>ARCHIVE</div>
+        <span>[ 04 ITEMS ]</span>
+      </div>
+
+      <div class="gallery-grid">
+        <div class="photo-card" data-caption="IMG_001 // NIGHT SHIFT">
+          <img src="https://via.placeholder.com/600x800/0e0e0e/e0e0e0?text=IMG_001" alt="IMG_001">
+          <div class="photo-meta"><span>IMG_001</span><span>2026</span></div>
+        </div>
+        <div class="photo-card" data-caption="IMG_002 // RAW FRAME">
+          <img src="https://via.placeholder.com/600x800/0e0e0e/e0e0e0?text=IMG_002" alt="IMG_002">
+          <div class="photo-meta"><span>IMG_002</span><span>2026</span></div>
+        </div>
+        <div class="photo-card" data-caption="IMG_003 // ARCHIVE CUT">
+          <img src="https://via.placeholder.com/600x800/0e0e0e/e0e0e0?text=IMG_003" alt="IMG_003">
+          <div class="photo-meta"><span>IMG_003</span><span>2026</span></div>
+        </div>
+        <div class="photo-card" data-caption="IMG_004 // FINAL SIGNAL">
+          <img src="https://via.placeholder.com/600x800/0e0e0e/e0e0e0?text=IMG_004" alt="IMG_004">
+          <div class="photo-meta"><span>IMG_004</span><span>2026</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Футер -->
+    <footer>
+      <div class="socials">
+        <a href="#">IG</a>
+        <a href="#">TG</a>
+        <a href="#">X</a>
+      </div>
+      <div class="copyright">© 2026 SEMAY ARCHIVE. ALL RIGHTS RESERVED.</div>
+    </footer>
+
+  </div>
+
+  <!-- Лайтбокс -->
+  <div id="lightbox">
+    <img id="lightbox-img" src="" alt="Preview">
+    <div id="lightbox-caption"></div>
+  </div>
+
+  <script>
+    // 1. Клик по стартовому экрану
+    const welcomeScreen = document.getElementById('welcome-screen');
+    const mainContent = document.getElementById('main-content');
+
+    welcomeScreen.addEventListener('click', () => {
+      welcomeScreen.style.opacity = '0';
+      mainContent.classList.add('visible');
+      setTimeout(() => {
+        welcomeScreen.style.display = 'none';
+      }, 800);
+    });
+
+    // 2. Часы в верхней панели
+    const clockEl = document.getElementById('live-clock');
+    function updateClock() {
+      const now = new Date();
+      clockEl.textContent = now.toISOString().split('T')[1].slice(0, 8) + ' UTC';
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // 3. Матрица из букв S
+    const canvas = document.getElementById('matrix-canvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    const fontSize = 16;
+    let columns = Math.floor(window.innerWidth / fontSize);
+    let drops = Array(columns).fill(1);
+
+    function drawMatrix() {
+      ctx.fillStyle = 'rgba(3, 3, 3, 0.08)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.font = fontSize + 'px monospace';
+
+      for (let i = 0; i < drops.length; i++) {
+        // Редкий красный акцент в стиле Opium
+        ctx.fillStyle = Math.random() > 0.96 ? '#b3001b' : '#b8b8b8';
+        ctx.fillText('S', i * fontSize, drops[i] * fontSize);
+
+        if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+          drops[i] = 0;
+        }
+        drops[i]++;
+      }
+    }
+    setInterval(drawMatrix, 55);
+
+    // 4. Лайтбокс для фотографий
+    const lightbox = document.getElementById('lightbox');
+    const lightboxImg = document.getElementById('lightbox-img');
+    const lightboxCaption = document.getElementById('lightbox-caption');
+
+    document.querySelectorAll('.photo-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const img = card.querySelector('img');
+        lightboxImg.src = img.src;
+        lightboxCaption.textContent = card.dataset.caption || img.alt;
+        lightbox.classList.add('active');
+      });
+    });
+
+    lightbox.addEventListener('click', () => {
+      lightbox.classList.remove('active');
+    });
+  </script>
+</body>
+</html>
